@@ -83,6 +83,7 @@
   let libraryFilter = 'All';
   let libraryTerm = '';
   let lastFocus = null;
+  let motionLastFocus = null;
   const persist = () => { try { localStorage.setItem(KEY,JSON.stringify(store));return true;} catch {notify('Browser storage is unavailable. Export a backup to avoid losing data.');return false;} };
   const page = () => document.getElementById('page-content');
   const modalRoot = () => document.getElementById('modal-root');
@@ -208,7 +209,7 @@
   }
   function exerciseCard(ex){
     const categoryIcon={Strength:'dumbbell',Speed:'wind',Conditioning:'activity',Mobility:'heart',Power:'zap'}[ex.category];
-    return `<article class="exercise-card"><span class="exercise-icon">${ico(categoryIcon)}</span><div><span class="pill pill-${ex.category==='Speed'?'blue':ex.category==='Power'?'amber':'green'}">${safe(ex.category)}</span></div><h3>${safe(ex.name)}</h3><p>${safe(ex.description)}</p><div class="exercise-bottom"><small>${safe(ex.equipment)}</small><button class="text-button" data-action="exercise-details" data-exercise="${safe(ex.id)}">Details ${ico('chevron')}</button></div></article>`;
+    return `<article class="exercise-card"><span class="exercise-icon">${ico(categoryIcon)}</span><div><span class="pill pill-${ex.category==='Speed'?'blue':ex.category==='Power'?'amber':'green'}">${safe(ex.category)}</span></div><h3>${safe(ex.name)}</h3><p>${safe(ex.description)}</p><div class="exercise-bottom"><small>${safe(ex.equipment)}</small><button class="text-button" data-action="exercise-details" data-exercise="${safe(ex.id)}">Watch demo ${ico('play')}</button></div></article>`;
   }
   function getFilteredExercises(){return exercises.filter(ex=>(libraryFilter==='All'||ex.category===libraryFilter)&&`${ex.name} ${ex.description} ${ex.equipment}`.toLowerCase().includes(libraryTerm.toLowerCase()));}
   function renderLibrary(){
@@ -254,8 +255,9 @@
     modalRoot().innerHTML=`<div class="modal-backdrop" data-action="overlay-close"><section class="modal ${narrow?'modal-narrow':''}" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">${html}</section></div>`;
     document.body.style.overflow='hidden';
     const m=modalRoot().querySelector('.modal');m.focus();
+    window.PitchFormMotion?.respectReducedMotion(modalRoot());
   }
-  function closeModal(){modalRoot().innerHTML='';document.body.style.overflow='';if(lastFocus&&document.contains(lastFocus))lastFocus.focus();}
+  function closeModal(){closeMotionOverlay();modalRoot().innerHTML='';document.body.style.overflow='';if(lastFocus&&document.contains(lastFocus))lastFocus.focus();}
   function modalHeader(kicker,title){return `<header class="modal-head"><div><div class="eyebrow">${safe(kicker)}</div><h2 id="modal-title">${title}</h2></div><button class="modal-close" data-action="close-modal" aria-label="Close dialog">${ico('x')}</button></header>`;}
   function openProfile(){
     const p=store.profile;
@@ -277,7 +279,7 @@
   }
   function openExercise(exId){
     const ex=exerciseById[exId];if(!ex)return;
-    openModal(modalHeader(`${ex.category} • Exercise details`,safe(ex.name))+`<div class="modal-body"><div class="workout-summary"><span class="pill pill-green">${safe(ex.category)}</span><span class="pill">${safe(ex.equipment)}</span></div><p class="modal-intro">${safe(ex.description)}</p><div class="workout-why"><strong>Technique cue</strong><br>${safe(ex.cue)}</div><p class="small muted">This exercise should be scaled for experience and mobility. Stop if you experience pain, dizziness, or unusual symptoms.</p></div><div class="modal-footer"><button class="btn btn-primary" data-action="close-modal">Done</button></div>`,true);
+    openModal(modalHeader(`${ex.category} • Exercise details`,safe(ex.name))+`<div class="modal-body"><div class="workout-summary"><span class="pill pill-green">${safe(ex.category)}</span><span class="pill">${safe(ex.equipment)}</span></div><p class="modal-intro">${safe(ex.description)}</p>${window.PitchFormMotion.preview(ex)}<div class="workout-why"><strong>Technique cue</strong><br>${safe(ex.cue)}</div><p class="small muted">This exercise should be scaled for experience and mobility. Stop if you experience pain, dizziness, or unusual symptoms.</p></div><div class="modal-footer"><button class="btn btn-primary" data-action="close-modal">Done</button></div>`,true);
   }
   function openSession(dateIso){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(dateIso))return;
@@ -293,11 +295,38 @@
     const drills=drillsFor(type);
     openModal(modalHeader(`${formatLong(date)} • ${b.category}`,safe(b.name))+`<form id="session-form" data-date="${dateIso}" data-type="${type}"><div class="modal-body"><div class="workout-summary"><span class="pill">${ico('clock')} ${b.duration} min</span><span class="pill pill-${b.accent==='blue'?'blue':b.accent==='amber'?'amber':'green'}">${safe(b.intensity)}</span>${logged?'<span class="pill pill-green">Previously logged</span>':''}</div><p class="modal-intro">${safe(b.summary)}</p><div class="workout-why"><strong>Why it matters for soccer</strong><br>${safe(b.why)}</div>${warning}${trainingTips}<div class="card-head" style="margin-bottom:8px"><h2>Session checklist</h2><span class="small muted">${drills.length} activities</span></div>${drills.map(([id,sets,target],index)=>{
       const ex=exerciseById[id];const previous=priorExercises.find(x=>x&&x.id===id)||{};
-      return `<div class="workout-drill"><div class="drill-top"><span class="drill-number">${index+1}</span><div class="drill-content"><strong>${safe(ex.name)}</strong><p>${safe(ex.description)}</p></div><span class="drill-target">${safe(sets)} × ${safe(target)}</span></div><p class="drill-cue">${safe(ex.cue)}</p><div class="drill-inputs">${isGym&&ex.category==='Strength'?
+      return `<div class="workout-drill"><div class="drill-top"><span class="drill-number">${index+1}</span><div class="drill-content"><strong>${safe(ex.name)}</strong><p>${safe(ex.description)}</p></div><span class="drill-target">${safe(sets)} × ${safe(target)}</span></div><p class="drill-cue">${safe(ex.cue)}</p><button type="button" class="motion-inline-btn" data-action="show-demo" data-exercise="${safe(ex.id)}">${ico('play')} Watch movement · 3 steps</button><div class="drill-inputs">${isGym&&ex.category==='Strength'?
       `<label class="done-label">Done<input class="done-check" type="checkbox" name="done-${id}" ${previous.done?'checked':''}></label><label>Sets<input name="sets-${id}" type="number" min="0" max="20" step="1" value="${Number.isFinite(Number(previous.sets))?Number(previous.sets):sets}"></label><label>Reps<input name="reps-${id}" type="number" min="0" max="100" step="1" value="${Number.isFinite(Number(previous.reps))?Number(previous.reps):(parseInt(target,10)||0)}"></label><label>Load (${store.profile.units})<input name="load-${id}" type="number" min="0" max="1500" step="0.5" value="${Number.isFinite(Number(previous.load))?Number(previous.load):0}"></label>`:
       `<label class="field-check"><input class="done-check" type="checkbox" name="done-${id}" ${previous.done?'checked':''}> Completed this activity</label>`}</div></div>`;
     }).join('')}
     <hr class="section-divider"><div class="form-grid"><div class="form-field"><label for="session-duration">Actual minutes</label><input id="session-duration" type="number" min="0" max="480" name="duration" value="${Number.isFinite(Number(logged?.duration))?Number(logged.duration):b.duration}" required></div><div class="form-field"><label for="session-rpe">Session effort (RPE 1–10)</label><select id="session-rpe" name="rpe"><option value="">Not recorded</option>${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${Number(logged?.rpe)===i+1?'selected':''}>${i+1} / 10</option>`).join('')}</select></div><div class="form-field wide"><label for="session-notes">Notes (optional)</label><textarea id="session-notes" name="notes" maxlength="600" placeholder="How did you feel? What improved?">${safe(logged?.notes||'')}</textarea></div></div></div><div class="modal-footer">${logged?`<button type="button" class="btn btn-outline" data-action="delete-log" data-date="${dateIso}">${ico('trash')} Delete log</button>`:''}<button type="button" class="btn btn-outline" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">${ico('checkcircle')} ${logged?'Update':'Save'} session</button></div></form>`);
+  }
+  // A second dialog preserves unsaved session inputs while showing the animation.
+  function openMotionOverlay(exId){
+    const ex=exerciseById[exId];if(!ex)return;
+    closeMotionOverlay();
+    motionLastFocus=document.activeElement;
+    const backdrop=document.createElement('div');
+    backdrop.className='modal-backdrop motion-backdrop';
+    backdrop.id='exercise-motion-overlay';
+    backdrop.dataset.action='motion-close';
+    backdrop.innerHTML=`<section class="modal modal-narrow motion-modal" role="dialog" aria-modal="true" aria-labelledby="motion-modal-title" tabindex="-1">
+      <header class="modal-head"><div><div class="eyebrow">${safe(ex.category)} · DEMONSTRATION</div><h2 id="motion-modal-title">${safe(ex.name)}</h2></div><button class="modal-close" type="button" data-action="motion-close" aria-label="Close demonstration">${ico('x')}</button></header>
+      <div class="modal-body">${window.PitchFormMotion.preview(ex)}<div class="workout-why"><strong>Technique cue</strong><br>${safe(ex.cue)}</div></div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary" data-action="motion-close">Back to workout</button></div>
+    </section>`;
+    document.querySelector('#modal-root .modal')?.setAttribute('inert','');
+    document.body.appendChild(backdrop);
+    backdrop.querySelector('.motion-modal').focus();
+    window.PitchFormMotion.respectReducedMotion(backdrop);
+  }
+  function closeMotionOverlay(){
+    const overlay=document.getElementById('exercise-motion-overlay');
+    if(!overlay)return;
+    overlay.remove();
+    document.querySelector('#modal-root .modal')?.removeAttribute('inert');
+    if(motionLastFocus&&document.contains(motionLastFocus))motionLastFocus.focus();
+    motionLastFocus=null;
   }
   function openTest(){
     openModal(modalHeader('PERFORMANCE DATA','Log a test result')+`<form id="test-form"><div class="modal-body"><p class="modal-intro">Repeat tests under comparable conditions and with consistent timing methods. Sprint results from manual stopwatches can be noisy.</p><div class="form-grid"><div class="form-field wide"><label for="test-type">Test</label><select name="type" id="test-type">${Object.entries(TEST_TYPES).map(([k,v])=>`<option value="${k}">${safe(v.label)} (${safe(v.unit)})</option>`).join('')}</select></div><div class="form-field"><label for="test-date">Date</label><input name="date" id="test-date" type="date" required value="${dateString(today())}"></div><div class="form-field"><label for="test-value">Result</label><input name="value" id="test-value" type="number" step="0.01" min="0.01" max="100000" required placeholder="Enter result"></div></div><p class="form-note">Performance measures should not be compared across different timing technologies, surfaces, or test protocols without accounting for measurement differences.</p></div><div class="modal-footer"><button class="btn btn-outline" type="button" data-action="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Save result</button></div></form>`,true);
@@ -324,6 +353,13 @@
     const act=e.target.closest('[data-action]');
     if(!act)return;
     const a=act.dataset.action;
+    if(a==='motion-toggle'){window.PitchFormMotion.toggle(act.closest('.motion-demo'));return;}
+    if(a==='motion-replay'){window.PitchFormMotion.replay(act.closest('.motion-demo'));return;}
+    if(a==='show-demo'){openMotionOverlay(act.dataset.exercise);return;}
+    if(a==='motion-close'){
+      if(act.id==='exercise-motion-overlay'&&e.target!==act)return;
+      closeMotionOverlay();return;
+    }
     if(a==='overlay-close'){
       if(e.target===act)closeModal();return;
     }
@@ -402,9 +438,11 @@
     document.addEventListener('submit',handleSubmit);
     document.addEventListener('input',handleSearch);
     document.addEventListener('keydown',e=>{
+      const motionOverlay=document.getElementById('exercise-motion-overlay');
+      if(e.key==='Escape'&&motionOverlay){closeMotionOverlay();return;}
       if(e.key==='Escape'&&modalRoot().firstChild){closeModal();return;}
-      if(e.key==='Tab'&&modalRoot().firstChild){
-        const available=[...modalRoot().querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')].filter(el=>el.getClientRects().length);
+      if(e.key==='Tab'&&(motionOverlay||modalRoot().firstChild)){
+        const available=[...(motionOverlay||modalRoot()).querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')].filter(el=>el.getClientRects().length);
         if(available.length){const first=available[0],last=available[available.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
       }
     });
