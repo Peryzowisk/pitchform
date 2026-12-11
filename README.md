@@ -75,3 +75,10 @@ Browser smoke tests have been run for desktop and mobile layouts (using an in-me
 ## License
 
 This prototype is provided for modification and use by its recipient. Review all programming content and accessibility before public distribution.
+
+
+## Animated exercise demonstrations (v1.1)
+
+All 51 library exercises include an **original, looping schematic SVG motion guide** and three exercise-specific instructional steps. Open an exercise using **Watch demo**, or use **Watch movement** from a workout checklist without losing unsaved workout inputs. Demonstrations support pause/replay and respect reduced-motion preferences. Illustrations work offline after the site is loaded and require no external video service.
+
+**Training accuracy note:** These stick-figure animations are intentionally simplified visual aids, not anatomically precise motion captures or reviewed technique videos. The accompanying cues are educational; consult a qualified coach for complex lifts, high-speed running, and plyometrics.
