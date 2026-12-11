@@ -1,5 +1,5 @@
-const CACHE_NAME = 'pitchform-static-v1';
-const FILES = ['./','./index.html','./styles.css','./data.js','./app.js','./manifest.webmanifest','./icons/icon.svg'];
+const CACHE_NAME = 'pitchform-static-v2';
+const FILES = ['./','./index.html','./styles.css','./data.js','./motion.js','./app.js','./manifest.webmanifest','./icons/icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
 });
